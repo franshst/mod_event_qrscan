@@ -64,6 +64,6 @@ $doc->addScriptOptions('MOD_EVENT_QRSCAN_ERROR_EB_ABSENT', Text::_('MOD_EVENT_QR
 $doc->addScriptOptions('MOD_EVENT_QRSCAN_ERROR_UNKNOWN', Text::_('MOD_EVENT_QRSCAN_ERROR_UNKNOWN'));
 $wa = $doc->getWebAssetManager();
 $wa->registerAndUseScript('mod_event_qrscan.html5-qrcode', 'modules/mod_event_qrscan/js/html5-qrcode.min.js');
-$wa->registerAndUseScript('mod_event_qrscan.site-checkin', 'modules/mod_event_qrscan/js/site-checkin-default.min.js');
+$wa->registerAndUseScript('mod_event_qrscan.site-checkin', 'modules/mod_event_qrscan/js/site-checkin-default.min.js', [], [], ['core']);
 
 require ModuleHelper::getLayoutPath('mod_event_qrscan', 'default');

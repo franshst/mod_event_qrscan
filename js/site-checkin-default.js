@@ -1,6 +1,8 @@
 'use strict';
 
-(function (document, Joomla) {
+(function (document) {
+	const Joomla = window.Joomla;
+	if (!Joomla || typeof Joomla.getOptions !== 'function') return;
 	const checkinUrl = Joomla.getOptions('checkinUrl');
 	const checkInInterval = Joomla.getOptions('checkInInterval', 2000);
 	const ticketMaxLength = Joomla.getOptions('ticketMaxLength', 32);
@@ -457,4 +459,4 @@
 		});
 		setStartButtonLabel(startLabel);
 	});
-})(document, Joomla);
+})(document);
