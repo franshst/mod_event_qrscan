@@ -20,6 +20,8 @@ This feature provides a web-based QR scan module for event volunteers to check t
 8. **User reads pop-up and clicks OK** to dismiss
 9. **Ready to scan next QR code**
 
+Access prerequisite: the user must have `eventbooking.registrantsmanagement` authorisation for `com_eventbooking` (Joomla's "Front-end Registrants Management" permission) to use the module; without it the scanner is unavailable. This is a module-side gate only — EB's check-in endpoint authenticates with its API key, not the Joomla session.
+
 ### Edge Cases
 
 - **No camera available**: User should be informed of the issue
@@ -42,7 +44,7 @@ This feature provides a web-based QR scan module for event volunteers to check t
 2. **FR-2 Camera Selection**: Ability to switch between available cameras with default back camera (`facingMode exact environment` → label match → first; chosen `deviceId` persisted in `localStorage` and reused next session, overriding the back-camera default).
 3. **FR-3 Start/Stop Control**: Custom Start/Stop button starts/stops `Html5Qrcode` decoder (no `Html5QrcodeScanner` widget UI).
 4. **FR-4 QR Recognition**: QR-only decode via the `Html5Qrcode` constructor option `{ formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE] }` (constructor only — never a `start()` option); decode attempts at administrator-configurable `fps` (new `scan_fps` module param, manifest number field min 1 max 10, default 2, allowed range 1–10; out-of-range values fall back to default 2; spec default changed 1→2 per 2026-09-20 clarification to match current code), `qrbox` 250×250, `disableFlip: true` (start config).
-5. **FR-5 Ticket Code Transmission**: Send `GET {checkinUrl}&value={encodeURIComponent(ticket)}&t={Date.now()}` to Check-in Module; secure transmission delegated to site HTTPS + logged-in user (no extra module crypto).
+5. **FR-5 Ticket Code Transmission**: Send `GET {checkinUrl}&value={encodeURIComponent(ticket)}&t={Date.now()}` to Check-in Module; secure transmission delegated to site HTTPS and access restricted to authorised users (FR-17; no extra module crypto).
 6. **FR-6 Response Display**: Single Bootstrap 5 modal (`qrscanModal`) shows text-escaped `message`; Close via `data-bs-dismiss`. Joomla 5+ ships Bootstrap 5, so the modal is the only result surface — no inline-text fallback exists. Body styling uses fixed classes `text-success` (success) and `text-danger` (warning/error) — not configurable, no module params for these; no external CSS file (JS-set inline styles and embedded `<style>` in the template are allowed). The result pop-up must be fully visible without scrolling: its top must not render above the first HTML element of the module output (currently the `#reader` video element).
 7. **FR-7 User Feedback**: All failures show human-readable modal text (no `alert()`). Acceptance criteria: each negative case (no camera, camera in use, offline, invalid QR, EB absent, unknown) yields modal text with the correct EB sound where applicable. Invalid ticket codes are detected by the check-in module, which returns its own message in the JSON response (no `bad_key` case in this module).
 8. **FR-8 Non-Scanning During Processing**: No check-in request while `isProcessing===true` (software flag + guarded `pause(true)`/`resume()`); verified by single request in devtools Network.
@@ -54,6 +56,7 @@ This feature provides a web-based QR scan module for event volunteers to check t
 14. **FR-14 JS message resolution**: JavaScript-driven messages MUST resolve through the language system via `addScriptOptions` (PHP `Text::_()` resolution) + `Joomla.getOptions(key, englishFallback)`, so the Dutch translations apply to pop-ups shown from JavaScript. English literals in JS are fallbacks only.
 15. **FR-15 Language installation**: The installation package MUST install the nl-NL language files (site ini and sys ini) via the existing `<folder>language</folder>` manifest entry (no manifest change); `build.py` zips `language/` wholesale.
 16. **FR-16 English fallback**: When a key has no translation in the active site language, the module MUST show the English (en-GB) text (standard Joomla fallback), never a raw key or blank string.
+17. **FR-17 Access Control**: The module MUST only be usable by users with `eventbooking.registrantsmanagement` authorisation for `com_eventbooking`. Users without it, including guests, MUST NOT be able to use the scanner or trigger check-in requests. This gate is local to the module: EB's check-in endpoint authenticates with its API key and does not check the Joomla session.
 
 ## Success Criteria
 
@@ -67,10 +70,11 @@ This feature provides a web-based QR scan module for event volunteers to check t
 8. **SC-8 No hardcoded literals [build-gate]**: Zero hardcoded user-visible text literals remain in the module code (verified by review/search; JS English literals are `getOptions` fallbacks only).
 9. **SC-9 Fallback [build-gate]**: With one Dutch key deliberately removed, the English text is displayed for that message (no raw keys or blanks).
 10. **SC-10 Dutch install [build-gate]**: The module installs from the standard installation package on a Dutch-language Joomla site with all Dutch strings working and no language warnings.
+11. **SC-11 Access control [build-gate]**: Only users with `eventbooking.registrantsmanagement` authorisation can use the module; guests and unauthorised users get no scanner and make no check-in request.
 
 ## Key Entities
 
-- **User**: Volunteer scanning tickets
+- **User**: Volunteer scanning tickets; must have `eventbooking.registrantsmanagement` authorisation for `com_eventbooking` to use the module (FR-17)
 - **Camera**: Device capturing QR code images
 - **Check-in Module**: EB endpoint receiving ticket codes from this module and returning the check-in result for display
 - **Reservation Module**: EB backend validating tickets and performing the check-in
@@ -117,6 +121,10 @@ This feature provides a web-based QR scan module for event volunteers to check t
 
 ## Clarifications
 
+### Session 2026-12-19
+
+- Q: What authorisation must a user have to use the QR scan module? → A: The user must have `eventbooking.registrantsmanagement` authorisation for `com_eventbooking` and the module must enforce it (FR-17). This is a module-side gate only: EB's check-in endpoint authenticates with its API key, not the Joomla session.
+
 ### Session 2026-09-20
 
 - Q: What should happen to the layout parameter that currently has no alternative layout? → A: Remove entirely — the `layout` module param (manifest list with only `default`, `ModuleHelper::getLayoutPath()` call, `contracts/module-params.md` row, and `MOD_EVENT_QRSCAN_LAYOUT` label) has no function since only `tmpl/default.php` exists; remove it from manifest/PHP/contracts/language keys and hardcode the default layout.
@@ -152,4 +160,4 @@ This feature provides a web-based QR scan module for event volunteers to check t
 
 - Mobile phone camera (default: Back camera)
 - Handle technical errors only, apart from simple check on QR code contents (Alphanumeric only, limited length). Functional validation is done by the Reservation Module, which returns either a successful check-in or an error message to the Check-in Module; this module displays that message.
-- No additional security measures needed in this module: secure transmission is provided by the site's HTTPS, and calls to the Check-in Module require a logged-in user.
+- No additional crypto in this module: secure transmission is provided by the site's HTTPS; the module gates the scanner on `eventbooking.registrantsmanagement` (FR-17). EB's check-in endpoint authenticates with its API key, not a logged-in Joomla user — the module gate does not protect that endpoint.

@@ -6,8 +6,8 @@ No server-side tables. All entities are client-side / transient.
 
 ### User (volunteer)
 
-- Fields: none (login is enforced externally by Joomla ACL + EB endpoint, never checked by module code).
-- Rules: must be logged in to reach the scanner and the check-in endpoint.
+- Fields: none (authorisation is read from the current Joomla user, not stored).
+- Rules: user must hold `eventbooking.registrantsmanagement` for `com_eventbooking` to use the scanner (FR-17); EB's check-in endpoint authenticates with its API key, not the Joomla session — the module gate does not protect that endpoint.
 
 ### Camera
 

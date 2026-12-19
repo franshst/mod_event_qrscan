@@ -41,8 +41,9 @@ JSON:
 
 `message` must be text-escaped before `innerHTML`.
 
-## Security (out of module scope)
+## Security
 
-Secure transmission is provided by the site's HTTPS; every request requires a
-logged-in Joomla user (enforced by the site/EB endpoint). This module adds no
-additional security measures and performs no extra logging.
+Secure transmission is provided by the site's HTTPS; the check-in endpoint
+authenticates with the EB check-in API key, not a logged-in Joomla user. This
+module gates access to the scanner on `eventbooking.registrantsmanagement`
+(FR-17); that gate does not protect the endpoint itself. No extra logging.

@@ -95,7 +95,7 @@ result popup. This plan documents the Technical Stack and the design artifacts.
   `ModuleHelper::getLayoutPath('mod_event_qrscan', 'default')`.
    Requires com_eventbooking installed (friendly message otherwise).
 - `Helper/` removed per T056 (was optional, zero callers; all params read inline in the entry).
-  No new DB tables. Auth: logged-in user.
+  No new DB tables. Module requires `eventbooking.registrantsmanagement` before rendering (FR-17); EB's check-in endpoint itself uses its API key, not a Joomla login.
 - Validation: alphanumeric + limited length client-side; functional errors as
   JSON `{success, message}` from check-in module.
 

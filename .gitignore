@@ -47,6 +47,9 @@ images/
 libraries/
 media/mod_event_qrscan/
 
+# tmp files
+tmp/
+
 # Test and coverage
 coverage/
 *.test.js

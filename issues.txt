@@ -5,7 +5,7 @@ not per-process races.
 
 Existing findings 1-7 keep their numbers and developer conclusions. New findings 8-16 are appended below.
 
-1     Potential race condition in camera switching js/site-checkin-default.js                                                              
+1    SHOULD FIX: Potential race condition in camera switching js/site-checkin-default.js                                                              
      - What this is: A setTimeout of 100ms is used to wait for the scanner to stop before starting it again with a new camera ID during a
        switch.
      - Problem: 100ms is an arbitrary "magic number". On slower devices or under heavy CPU load, the previous camera instance might not
@@ -15,7 +15,7 @@ Existing findings 1-7 keep their numbers and developer conclusions. New findings
      - If we skip it: Users might occasionally see a "Camera is in use" error when trying to switch cameras.
      -> Developer conclusion: this scenario would be rare, but still worth adressing. For next release.
 
-2      Hardcoded audio paths in mod_event_qrscan.php:54-55
+2    NOT FIX:  Hardcoded audio paths in mod_event_qrscan.php:54-55
 
      - What this is: The module assumes media/com_eventbooking/audios/success.mp3 and fail.mp3 exist at these
        relative paths.
@@ -29,7 +29,7 @@ Existing findings 1-7 keep their numbers and developer conclusions. New findings
         Checked, eventbooking source is GPL. So including of the sound files would need to make this repo gpl also.
         So, nice to have this as attention point, but lets wait until it manifests as a problem.
 
-3       Use of sessionStorage for deduplication js/site-checkin-default.js:345
+3    NOT FIX: Use of sessionStorage for deduplication js/site-checkin-default.js:345
 
      - What this is: The module uses sessionStorage to store the timestamp of the last scanned ticket code to
        prevent rapid duplicate scans.
@@ -40,13 +40,13 @@ Existing findings 1-7 keep their numbers and developer conclusions. New findings
        reloads.
      - If we skip it: A page refresh could allow a duplicate scan of the same ticket.
      -> developer conclusion: improbable this ever occurs. Rescanning is desirable in case of grouo tickets,
-        the rescan is already protected by having the popup stopping scanning, andvthe timeout is there,
+        the rescan is already protected by having the popup stopping scanning, and the timeout is there,
         so the user can move the camera away after dismissing the popup. The scenario mentioned will only occur
         when the user keeps the camera pointing at the ticket, while refreshing or switching and returning from
         another page, all within the timeout period, which is a few seconds. Further more, if implemented, also
         a cleanup of localStorage is needed. This seems excessive for this edge case. Notfix.
 
-4     Audio URLs are relative and break on typical Joomla pages mod_event_qrscan.php:54-55, js/site-checkin-default.js:61-65
+4     SHOULD FIX: Audio URLs are relative and break on typical Joomla pages mod_event_qrscan.php:54-55, js/site-checkin-default.js:61-65
 
       - What this is: successAudioUrl/failAudioUrl are 'media/com_eventbooking/audios/success.mp3' and 'fail.mp3'.
         The JS passes them to new Audio(...) unchanged.
@@ -56,9 +56,9 @@ Existing findings 1-7 keep their numbers and developer conclusions. New findings
       - Fix: Prepend '/' to both URLs ('/media/com_eventbooking/audios/success.mp3', '/media/com_eventbooking/audios/fail.mp3').
       - If we skip it: The success/fail beep plays only on pages whose URL is at the site root — most volunteer
         pages play no sound, while the README and spec promise an audible cue on every result.
-      -> developer conclusion: not documented before; related to but different from #3 (component changes structure).
+      -> developer conclusion: not documented before; related to but different from #2 (component changes structure). should fix.
 
-5     No tests for the risky logic (lock/unlock state machine, camera selection, dedup, check-in call) js/site-checkin-default.js
+5     SHOULD FIX: No tests for the risky logic (lock/unlock state machine, camera selection, dedup, check-in call) js/site-checkin-default.js
 
       - What this is: The isProcessing/lockScanner/unlockScanner lock machine, loadCameraPreferences/cycleCamera
         camera selection, the sessionStorage dedup window and the Joomla.request check-in call have no tests.
@@ -69,7 +69,7 @@ Existing findings 1-7 keep their numbers and developer conclusions. New findings
       - If we skip it: No regression net until something visibly breaks.
       -> developer conclusion: open — recommended before the next release.
 
-6     Stale lastCameraQueryError mislabels the camera error js/site-checkin-default.js:134-139, 281-284
+6     NICE TO HAVE: Stale lastCameraQueryError mislabels the camera error js/site-checkin-default.js:134-139, 281-284
 
       - What this is: loadCameraPreferences stores a failed getCameras() error; showNoCamera ORs it into the busy check.
       - Problem: If the start now fails with a real "no camera", an old busy-type query error can show
@@ -90,7 +90,7 @@ Existing findings 1-7 keep their numbers and developer conclusions. New findings
 
 === New findings from the 2026-12-17 audit ===
 
-8     MUST FIX: The check-in API key is public to every volunteer mod_event_qrscan.php:40, js/site-checkin-default.js:354
+8     NOT FIX: The check-in API key is public to every volunteer mod_event_qrscan.php:40, js/site-checkin-default.js:354
 
       - What this is: The Events Booking check-in API key is put into the check-in URL, that URL is handed to
         the browser as a script option, and the JS appends the ticket code to it.
@@ -101,7 +101,22 @@ Existing findings 1-7 keep their numbers and developer conclusions. New findings
       - If we skip it: Ticket codes can be burned off by anyone who reads the page source.
       -> developer conclusion: the use of the api key is part of the interface of the Events Booking check in module;
         this replacement module copies the behaviour of the original.
-        To check: Does a volunteer need to be logged in before they can scan tickets.
+        Tested: a check-in can be done indeed with a valid api key without being logged in.
+        What should be done is a check that the user is logged in and authorized for Front-end Registrants Management.
+        However, the original check-in scan module does not check that, so to require that (of the original) will break useage.
+        We could add a check to our new module (not allowing the check-in to run without authorization), unfortunately that
+        does not fix the hole that with a leaked apikey check-ins are possible. The malicious user would need to know the
+        qrcode ids - which would not be easily obtainable as they are only exposed by the qrcode on the ticket and nowhere else.
+        Sorry, running out of ideas.
+        Risk assessment. A malicious user would need a valid apikey (can be obtained from browser history, leaked in server
+        logs, or directly from the database), and valid ticket qrcode (spying on tickets people have in hand, or malware
+        accessing the database)
+        All in all, without access to the server the risk is limited to leaked tickets (someone could take a photo of
+        his ticket and post on facebook or something. But then this person would in any case have the problem that anyone
+        could pass entry with his qrcode). There might be a bot attempting bruteforce checking all qrcodes exhaustively.
+        But, as ticket codes are very long, it would take very long before a valid ticket code is found. 
+
+        
 
 9     MUST FIX: The scanner can lock itself forever js/site-checkin-default.js:37-58, 445-449
 
@@ -115,7 +130,7 @@ Existing findings 1-7 keep their numbers and developer conclusions. New findings
          standard in Joomla. However, the AI pointed out that that a Joomla template might not load Bootstrap.
          If that is a valid point, than indeed a fallback is needed.
 
-10    MUST FIX: The ticket-code rule rejects codes that are not pure alphanumeric js/site-checkin-default.js:74
+10    NICE TO HAVE: The ticket-code rule rejects codes that are not pure alphanumeric js/site-checkin-default.js:74
 
       - What this is: /^[a-zA-Z0-9]+$/ is the only accepted ticket code shape.
       - Problem: A code with a hyphen, underscore, colon or slash is rejected. If Events Booking ever issues
@@ -123,7 +138,10 @@ Existing findings 1-7 keep their numbers and developer conclusions. New findings
       - Fix: Match whatever Events Booking actually issues. Verify against real ticket codes before the next event.
       - If we skip it: Valid tickets are refused at the entrance.
       -> developer conclusion: It is indeed unclear what the format is of the ticketcode. In the database of
-         events booking it is formatted as varchar(40). So proposed change: only check length <= 40 and do not check contents. 
+         events booking it is formatted as varchar(40), and currently generated as alphanumeric. But future
+         EB releases could change that.
+         So proposed change: only check length <= 40 and do not check contents. Let the check in logic determine 
+         if it is a valid ticket code.
 
 11    MUST FIX: .gitignore blocks the tests the project needs .gitignore, "Test and coverage" block
 
