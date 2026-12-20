@@ -52,8 +52,5 @@ tmp/
 
 # Test and coverage
 coverage/
-*.test.js
-*.spec.js
-tests/
 
 # CI workflow

@@ -32,11 +32,10 @@ def step1_vendored_lib_gate(version):
     if not js_file.exists():
         fail(f"Vendored-lib gate: {js_file} does not exist")
     content = js_file.read_text(errors='ignore')
-    if '2.3.9' not in content[:1000]:
+    if '2.3.9' not in content:
         fail(f"Vendored-lib gate: version 2.3.9 not found in {js_file}")
-    if 'cdn' in content.lower() and 'https://' in content.lower():
-        if 'https://cdn' in content.lower():
-            fail(f"Vendored-lib gate: CDN reference found in {js_file}")
+    if 'cdn.' in content.lower():
+        fail(f"Vendored-lib gate: CDN reference found in {js_file}")
     print(f"  Vendored-lib gate: PASS ({js_file.name} v2.3.9)")
 
 
@@ -44,7 +43,7 @@ def step2_lint(version):
     import subprocess
 
     print("  Lint: php -l...")
-    for php_file in ['mod_event_qrscan.php']:
+    for php_file in ['mod_event_qrscan.php', 'tmpl/default.php']:
         result = subprocess.run(['php', '-l', str(ROOT / php_file)],
                                 capture_output=True, text=True)
         if result.returncode != 0:
@@ -83,6 +82,17 @@ def step2_lint(version):
     print("  Semver check: OK")
 
 
+def step2a_tests(version):
+    import subprocess
+
+    print("  Tests: node --test tests/site-checkin.test.js...")
+    result = subprocess.run(['node', '--test', 'tests/site-checkin.test.js'],
+                            capture_output=True, text=True, cwd=str(ROOT))
+    if result.returncode != 0:
+        fail(f"node tests failed:\n{result.stdout}\n{result.stderr}")
+    print("    node tests: OK")
+
+
 def step2b_minify_js(version):
     import subprocess
 
@@ -92,12 +102,12 @@ def step2b_minify_js(version):
             f.unlink()
             print(f"    Removed stale: {f.name}")
 
-    print("  Minify: uglifyjs js/site-checkin-default.js -o js/site-checkin-default.min.js...")
-    result = subprocess.run(['uglifyjs', 'js/site-checkin-default.js', '-o', 'js/site-checkin-default.min.js'],
+    print("  Minify: npx uglifyjs js/site-checkin-default.js -o js/site-checkin-default.min.js...")
+    result = subprocess.run(['npx', 'uglifyjs', 'js/site-checkin-default.js', '-o', 'js/site-checkin-default.min.js'],
                             capture_output=True, text=True, cwd=str(ROOT))
     if result.returncode != 0:
         if 'uglifyjs' in result.stderr.lower() or result.returncode == 127:
-            fail("Minify: uglifyjs not found. Install with: npm install -g uglify-js")
+            fail("Minify: uglifyjs not found. Install with: npm install")
         fail(f"Minify: uglifyjs failed: {result.stderr.strip()}")
     print("    site-checkin-default.min.js: OK")
 
@@ -145,7 +155,11 @@ def step5_completeness_assert(zip_path):
     import zipfile
     required = ['mod_event_qrscan.php', 'tmpl/default.php',
                 'js/site-checkin-default.js',
-                'js/site-checkin-default.min.js', 'js/html5-qrcode.min.js']
+                'js/site-checkin-default.min.js', 'js/html5-qrcode.min.js',
+                'language/en-GB/en-GB.mod_event_qrscan.ini',
+                'language/en-GB/en-GB.mod_event_qrscan.sys.ini',
+                'language/nl-NL/nl-NL.mod_event_qrscan.ini',
+                'language/nl-NL/nl-NL.mod_event_qrscan.sys.ini']
     with zipfile.ZipFile(zip_path, 'r') as zf:
         names = zf.namelist()
         for req in required:
@@ -201,6 +215,9 @@ def main():
 
     print("\nStep 1: Lint...")
     step2_lint(version)
+
+    print("\nStep 1c: Node tests...")
+    step2a_tests(version)
 
     print("\nStep 2: Minify JS...")
     step2b_minify_js(version)

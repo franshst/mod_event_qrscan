@@ -6,7 +6,12 @@ use Joomla\CMS\Factory;
 use Joomla\CMS\Helper\ModuleHelper;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
-use Joomla\Registry\Registry;
+
+$app = Factory::getApplication();
+if (!$app->getIdentity()->authorise('eventbooking.registrantsmanagement', 'com_eventbooking')) {
+    echo '<p>' . Text::_('JERROR_ALERTNOAUTHOR') . '</p>';
+    return;
+}
 
 $ebBootstrap = JPATH_ADMINISTRATOR . '/components/com_eventbooking/libraries/rad/bootstrap.php';
 if (!file_exists($ebBootstrap)) {
@@ -24,7 +29,6 @@ if (!class_exists('EventbookingHelper') || !method_exists('EventbookingHelper', 
     return;
 }
 
-	$app = Factory::getApplication();
 	$config = EventbookingHelper::getConfig();
 
 	if (!$config) {
@@ -38,11 +42,9 @@ if (!class_exists('EventbookingHelper') || !method_exists('EventbookingHelper', 
 	}
 
 $checkinUrl = Route::_('index.php?option=com_eventbooking&task=scan.qr_code_checkin&api_key=' . $apiKey);
-$params = new Registry($module->params);
 $doc = $app->getDocument();
 
 $checkInInterval = (int) $params->get('checkin_interval', 2000);
-$ticketMaxLength = (int) $params->get('ticket_max_length', 32);
 $scanFps = (int) $params->get('scan_fps', 2);
 if ($scanFps < 1 || $scanFps > 10) {
 	$scanFps = 2;
@@ -50,9 +52,8 @@ if ($scanFps < 1 || $scanFps > 10) {
 
 $doc->addScriptOptions('checkinUrl', $checkinUrl);
 $doc->addScriptOptions('checkInInterval', $checkInInterval);
-$doc->addScriptOptions('ticketMaxLength', $ticketMaxLength);
-$doc->addScriptOptions('successAudioUrl', 'media/com_eventbooking/audios/success.mp3');
-$doc->addScriptOptions('failAudioUrl', 'media/com_eventbooking/audios/fail.mp3');
+$doc->addScriptOptions('successAudioUrl', '/media/com_eventbooking/audios/success.mp3');
+$doc->addScriptOptions('failAudioUrl', '/media/com_eventbooking/audios/fail.mp3');
 $doc->addScriptOptions('scanFps', $scanFps);
 $doc->addScriptOptions('MOD_EVENT_QRSCAN_START', Text::_('MOD_EVENT_QRSCAN_START'));
 $doc->addScriptOptions('MOD_EVENT_QRSCAN_STOP', Text::_('MOD_EVENT_QRSCAN_STOP'));

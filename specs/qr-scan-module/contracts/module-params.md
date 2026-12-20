@@ -11,12 +11,13 @@ full URL via `Route::_()`. A missing api key is an error condition.
 | Param | Required | Default | Notes |
 |---|---|---|---|
 | `checkin_interval` | no | `2000` | Dedup TTL ms (`sessionStorage`). 2 s suffices now that the FR8 lock prevents scan-during-processing (old 15 s only masked double check-ins). Keep short: group tickets require rescan of the same QR (once per attendant) shortly after dismiss. |
-| `ticket_max_length` | no | `32` | Max ticket code chars (alphanumeric pre-validation). |
 | `scan_fps` | no | `2` | Scan attempts per second (`fps` in `start()` efficiency config). Number 1–10; out-of-range falls back to 2. |
+
+Ticket codes are pre-validated by length only: non-empty, at most 30 characters, no character/format check (FR-9, Session 2026-12-19).
 
 Result-modal body styling is fixed, not a param: `text-success` on success, `text-danger` on warning/error (FR-6, Session 2026-10-11 — `text_success_class`/`text_warning_class` params removed).
 
-JS option keys: `checkinUrl`, `checkInInterval`, `ticketMaxLength`,
+JS option keys: `checkinUrl`, `checkInInterval`,
 `successAudioUrl`, `failAudioUrl`,
 `scanFps`
 (Check-in URL constructed server-side from EB `getConfig()`; sound URLs are EB shipped files referenced in place.)

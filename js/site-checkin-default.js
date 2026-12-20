@@ -5,7 +5,6 @@
 	if (!Joomla || typeof Joomla.getOptions !== 'function') return;
 	const checkinUrl = Joomla.getOptions('checkinUrl');
 	const checkInInterval = Joomla.getOptions('checkInInterval', 2000);
-	const ticketMaxLength = Joomla.getOptions('ticketMaxLength', 32);
 	const successAudioUrl = Joomla.getOptions('successAudioUrl');
 	const failAudioUrl = Joomla.getOptions('failAudioUrl');
 	const scanFps = (function () {
@@ -35,26 +34,48 @@
 	}
 
 	function showModal(message, type) {
-		const modalBody = document.querySelector('.modal-body');
-		if (!modalBody) return;
-		modalBody.textContent = message;
-		modalBody.className = 'modal-body ' + (type === 'success' ? 'text-success' : 'text-danger');
-		const modalElement = document.getElementById('qrscanModal');
-		if (!modalElement) return;
-		if (!modalInstance) {
-			modalInstance = new bootstrap.Modal(modalElement);
-		}
-		try {
-			var reader = document.getElementById('reader');
-			var dialog = modalElement.querySelector('.modal-dialog');
-			if (reader && dialog) {
-				var top = reader.getBoundingClientRect().top;
-				dialog.style.marginTop = Math.max(0, Math.round(top)) + 'px';
+		var styleClass = type === 'success' ? 'text-success' : 'text-danger';
+		var modalElement = document.getElementById('qrscanModal');
+		var modalBody = modalElement ? modalElement.querySelector('.modal-body') : null;
+		var inline = document.getElementById('qrscan-inline-result');
+		var inlineMessage = document.getElementById('qrscan-inline-message');
+
+		if (modalElement && modalBody && window.bootstrap && typeof window.bootstrap.Modal === 'function') {
+			try {
+				if (!modalInstance) {
+					modalInstance = new window.bootstrap.Modal(modalElement);
+				}
+				modalBody.textContent = message;
+				modalBody.className = 'modal-body ' + styleClass;
+				if (inline) inline.hidden = true;
+				try {
+					var reader = document.getElementById('reader');
+					var dialog = modalElement.querySelector('.modal-dialog');
+					if (reader && dialog) {
+						var top = reader.getBoundingClientRect().top;
+						dialog.style.marginTop = Math.max(0, Math.round(top)) + 'px';
+					}
+				} catch (e) {
+					/* ignore — modal shows at default position */
+				}
+				modalInstance.show();
+				return;
+			} catch (e) {
+				/* fall through to inline text */
 			}
-		} catch (e) {
-			/* ignore — modal shows at default position */
 		}
-		modalInstance.show();
+
+		if (inline && inlineMessage) {
+			if (modalBody) modalBody.textContent = '';
+			inlineMessage.textContent = message;
+			inline.className = styleClass;
+			inline.hidden = false;
+			return;
+		}
+
+		/* No result surface: release the lock so scanning can continue. */
+		isProcessing = false;
+		unlockScanner();
 	}
 
 	function playSound(success) {
@@ -69,11 +90,8 @@
 	}
 
 	var EventQrscanHelper = {
-		validateTicketCode: function (text, maxLength) {
-			if (!text) return false;
-			if (!/^[a-zA-Z0-9]+$/.test(text)) return false;
-			if (text.length > maxLength) return false;
-			return true;
+		validateTicketCode: function (text) {
+			return !!text && text.length <= 30;
 		},
 		getErrorMessage: function (caseName, param) {
 			var messages = {
@@ -123,6 +141,7 @@
 
 	function startScanner(deviceId) {
 		if (!scanner) return;
+		lastCameraQueryError = null;
 		userStopped = false;
 		setStartButtonLabel(stopLabel);
 		var efficiencyConfig = { fps: scanFps, qrbox: { width: 250, height: 250 }, disableFlip: true };
@@ -160,11 +179,12 @@
 	function stopScanner() {
 		userStopped = true;
 		setStartButtonLabel(startLabel);
-		if (!scanner) return;
+		if (!scanner) return null;
 		try {
-			scanner.stop().catch(function () {});
+			return scanner.stop().catch(function () {});
 		} catch (e) {
 			/* ignore */
+			return null;
 		}
 	}
 
@@ -188,16 +208,20 @@
 	}
 
 	function restartScanner() {
-		try {
-			stopScanner();
-		} catch (e) {
-			/* ignore */
+		var deviceId = getCurrentDeviceId();
+		var stopped = stopScanner();
+		function startNext() {
+			userStopped = false;
+			try {
+				startScanner(deviceId);
+			} catch (e) {
+				/* ignore */
+			}
 		}
-		userStopped = false;
-		try {
-			startScanner(getCurrentDeviceId());
-		} catch (e) {
-			/* ignore */
+		if (stopped && typeof stopped.then === 'function') {
+			stopped.then(startNext, startNext);
+		} else {
+			startNext();
 		}
 	}
 
@@ -234,8 +258,15 @@
 		var camera = cameras[currentCameraIndex];
 		var deviceId = getCameraDeviceId(camera);
 		persistCameraId(deviceId);
-		stopScanner();
-		setTimeout(function () { startScanner(deviceId); }, 100);
+		var stopped = stopScanner();
+		function startNext() {
+			startScanner(deviceId);
+		}
+		if (stopped && typeof stopped.then === 'function') {
+			stopped.then(startNext, startNext);
+		} else {
+			startNext();
+		}
 	}
 
 	function persistCameraId(deviceId) {
@@ -333,7 +364,7 @@
 
 	function onScanSuccess(decodedText, decodedResult) {
 		if (isProcessing) return;
-		if (!EventQrscanHelper.validateTicketCode(decodedText, ticketMaxLength)) {
+		if (!EventQrscanHelper.validateTicketCode(decodedText)) {
 			isProcessing = true;
 			lockScanner();
 			showModal(EventQrscanHelper.getErrorMessage('invalid_qr'), 'warning');
@@ -371,7 +402,16 @@
 				}
 			},
 			onError: function (xhr) {
-				if (xhr && xhr.status) {
+				var reason = null;
+				try {
+					var data = JSON.parse(xhr && xhr.responseText);
+					if (data && data.message) reason = data.message;
+				} catch (e) {
+					/* no JSON reason — fall back to the status-code message */
+				}
+				if (reason) {
+					showModal(reason, 'warning');
+				} else if (xhr && xhr.status) {
 					showModal(EventQrscanHelper.getErrorMessage('eb_absent', xhr.status), 'warning');
 				} else {
 					showModal(EventQrscanHelper.getErrorMessage('offline'), 'warning');
@@ -443,6 +483,17 @@
 		var modalElement = document.getElementById('qrscanModal');
 		if (modalElement) {
 			modalElement.addEventListener('hidden.bs.modal', function () {
+				if (!isProcessing) return;
+				isProcessing = false;
+				unlockScanner();
+			});
+		}
+
+		var inlineClose = document.getElementById('qrscan-inline-close');
+		if (inlineClose) {
+			inlineClose.addEventListener('click', function () {
+				var inline = document.getElementById('qrscan-inline-result');
+				if (inline) inline.hidden = true;
 				if (!isProcessing) return;
 				isProcessing = false;
 				unlockScanner();

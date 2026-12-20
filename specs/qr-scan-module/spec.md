@@ -28,6 +28,7 @@ Access prerequisite: the user must have `eventbooking.registrantsmanagement` aut
 - **Camera in use**: User should be informed the camera is in use by another application
 - **Network error**: Clear indication of connection problem
 - **Invalid QR code**: Display error message
+- **Pop-up display failure**: If the active Joomla template does not load Bootstrap 5, show a clear result message as inline text instead of a modal
 - **Missing translation key**: English (en-GB) fallback text is shown, never a raw key or blank (per FR-16)
 - **`%s` placeholders** (e.g. the EB-absent error code): preserved verbatim in every translation, substituted at display time
 - **Third language** (e.g. French): English module text is shown via fallback; adding that language is a future feature
@@ -36,7 +37,7 @@ Access prerequisite: the user must have `eventbooking.registrantsmanagement` aut
 ## Glossary (canonical terms)
 
 - **EB** = Events Booking (`com_eventbooking`). **Check-in Module** = EB `scan.qr_code_checkin` endpoint: accepts ticket codes from this module, forwards to the Reservation Module, and returns the result; this module displays the returned message. **Reservation Module** = EB backend that validates the ticket and performs the check-in, returning either success or an error message to the Check-in Module.
-- JS option keys (canonical): `checkinUrl`, `checkInInterval`, `ticketMaxLength`, `successAudioUrl`, `failAudioUrl`, plus the 6 i18n message keys (`MOD_EVENT_QRSCAN_ERROR_NO_CAMERA`, `_CAMERA_BUSY`, `_OFFLINE`, `_INVALID_QR`, `_EB_ABSENT`, `_UNKNOWN`) — full list authoritative in `contracts/module-params.md`.
+- JS option keys (canonical): `checkinUrl`, `checkInInterval`, `successAudioUrl`, `failAudioUrl`, plus the 6 i18n message keys (`MOD_EVENT_QRSCAN_ERROR_NO_CAMERA`, `_CAMERA_BUSY`, `_OFFLINE`, `_INVALID_QR`, `_EB_ABSENT`, `_UNKNOWN`) — full list authoritative in `contracts/module-params.md`.
 
 ## Functional Requirements (stable IDs for coverage mapping)
 
@@ -45,14 +46,14 @@ Access prerequisite: the user must have `eventbooking.registrantsmanagement` aut
 3. **FR-3 Start/Stop Control**: Custom Start/Stop button starts/stops `Html5Qrcode` decoder (no `Html5QrcodeScanner` widget UI).
 4. **FR-4 QR Recognition**: QR-only decode via the `Html5Qrcode` constructor option `{ formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE] }` (constructor only — never a `start()` option); decode attempts at administrator-configurable `fps` (new `scan_fps` module param, manifest number field min 1 max 10, default 2, allowed range 1–10; out-of-range values fall back to default 2; spec default changed 1→2 per 2026-09-20 clarification to match current code), `qrbox` 250×250, `disableFlip: true` (start config).
 5. **FR-5 Ticket Code Transmission**: Send `GET {checkinUrl}&value={encodeURIComponent(ticket)}&t={Date.now()}` to Check-in Module; secure transmission delegated to site HTTPS and access restricted to authorised users (FR-17; no extra module crypto).
-6. **FR-6 Response Display**: Single Bootstrap 5 modal (`qrscanModal`) shows text-escaped `message`; Close via `data-bs-dismiss`. Joomla 5+ ships Bootstrap 5, so the modal is the only result surface — no inline-text fallback exists. Body styling uses fixed classes `text-success` (success) and `text-danger` (warning/error) — not configurable, no module params for these; no external CSS file (JS-set inline styles and embedded `<style>` in the template are allowed). The result pop-up must be fully visible without scrolling: its top must not render above the first HTML element of the module output (currently the `#reader` video element).
-7. **FR-7 User Feedback**: All failures show human-readable modal text (no `alert()`). Acceptance criteria: each negative case (no camera, camera in use, offline, invalid QR, EB absent, unknown) yields modal text with the correct EB sound where applicable. Invalid ticket codes are detected by the check-in module, which returns its own message in the JSON response (no `bad_key` case in this module).
+6. **FR-6 Response Display**: Single Bootstrap 5 modal (`qrscanModal`) shows text-escaped `message`; Close via `data-bs-dismiss`. If `bootstrap.Modal` is unavailable (e.g. the active Joomla template does not load Bootstrap 5), render the message as inline text instead; modal and inline fallback are never shown simultaneously. Body styling uses fixed classes `text-success` (success) and `text-danger` (warning/error) — not configurable, no module params for these; no external CSS file (JS-set inline styles and embedded `<style>` in the template are allowed). The result pop-up must be fully visible without scrolling: its top must not render above the first HTML element of the module output (currently the `#reader` video element).
+7. **FR-7 User Feedback**: All failures show human-readable modal/inline text (no `alert()`). Acceptance criteria: each negative case (no camera, camera in use, offline, invalid QR, EB absent, unknown) yields modal/inline text with the correct EB sound where applicable. Invalid ticket codes are detected by the check-in module, which returns its own message in the JSON response (no `bad_key` case in this module).
 8. **FR-8 Non-Scanning During Processing**: No check-in request while `isProcessing===true` (software flag + guarded `pause(true)`/`resume()`); verified by single request in devtools Network.
-9. **FR-9 Ticket Code Pre-validation**: Before any network call, reject `decodedText` that is empty, non-alphanumeric, or longer than `ticket_max_length` (default 32); show human-readable modal error and send no request. Undecodable frames (`onScanFailure`) stay silent no-ops.
+9. **FR-9 Ticket Code Pre-validation**: Before any network call, reject `decodedText` that is empty or longer than 30 characters; do not check its contents — any non-empty code of 30 characters or fewer is sent to the check-in module. Show a human-readable modal/inline error and send no request for rejected codes. Undecodable frames (`onScanFailure`) stay silent no-ops.
 10. **FR-10 Audio Feedback**: On each resolved result, play EB `success.mp3` iff `success:true`, else `fail.mp3` — including client-validation and network failures. Guard `Audio` playback errors with silent fallback; result display (FR-6/FR-7) always takes precedence. No audio assets are bundled in the ZIP (EB-sourced, see R7).
 11. **FR-11 Rescan Dedup + Background Suspend**: After modal dismiss, suppress resend of the same ticket code while `now - sessionStorage[value] < checkInInterval` (default 2000 ms); a different code always sends immediately. On `document.visibilitychange`, pause when hidden and resume when visible (guarded by `getState()`, same pattern as FR-8).
 12. **FR-12 Language-system sourcing**: Every user-visible string MUST resolve through Joomla's language system — either built-in Joomla text or a module language key — with zero hardcoded display literals in the module code.
-13. **FR-13 Dutch translation**: The module MUST ship a complete Dutch (nl-NL) translation covering the same key set as en-GB: aim instruction, Start, Stop, Switch camera, Scan Result title, Close, all six user-facing error messages (no camera, camera busy/in use, offline, invalid QR, EB absent with `%s`, unknown), the check-in-config notice, and backend labels (description, check-in interval, ticket max length, scan FPS — `layout` param removed per 2026-09-20 clarification, single `tmpl/default.php` only).
+13. **FR-13 Dutch translation**: The module MUST ship a complete Dutch (nl-NL) translation covering the same key set as en-GB: aim instruction, Start, Stop, Switch camera, Scan Result title, Close, all six user-facing error messages (no camera, camera busy/in use, offline, invalid QR, EB absent with `%s`, unknown), the check-in-config notice, and backend labels (description, check-in interval, scan FPS — `layout` param removed per 2026-09-20 clarification and `ticket_max_length` removed per 2026-12-19 clarification, single `tmpl/default.php` only).
 14. **FR-14 JS message resolution**: JavaScript-driven messages MUST resolve through the language system via `addScriptOptions` (PHP `Text::_()` resolution) + `Joomla.getOptions(key, englishFallback)`, so the Dutch translations apply to pop-ups shown from JavaScript. English literals in JS are fallbacks only.
 15. **FR-15 Language installation**: The installation package MUST install the nl-NL language files (site ini and sys ini) via the existing `<folder>language</folder>` manifest entry (no manifest change); `build.py` zips `language/` wholesale.
 16. **FR-16 English fallback**: When a key has no translation in the active site language, the module MUST show the English (en-GB) text (standard Joomla fallback), never a raw key or blank string.
@@ -80,10 +81,10 @@ Access prerequisite: the user must have `eventbooking.registrantsmanagement` aut
 - **Reservation Module**: EB backend validating tickets and performing the check-in
 - **QR Code**: Data encoded on tickets
 - **Ticket Code**: Unique identifier for each ticket
-- **Pop-up** (= Bootstrap 5 `qrscanModal`): User interface displaying scan results
+- **Pop-up** (= Bootstrap 5 `qrscanModal`, or inline result text when Bootstrap is unavailable): User interface displaying scan results; only one surface is visible at a time
 - **ProcessingLock / ScanDedup**: FR-8/FR-11 guards defined authoritatively in `data-model.md` (no scanning while processing; rescan dedup window)
 - **Language String**: A named key (e.g. `MOD_EVENT_QRSCAN_START`) with an English source text and a Dutch translated text; `%s` placeholders preserved across languages
-- **Language File**: Per-language ini pair (`nl-NL.mod_event_qrscan.ini` for site strings, `nl-NL.mod_event_qrscan.sys.ini` for installation labels), mirroring the en-GB key set (17 keys)
+- **Language File**: Per-language ini pair (`nl-NL.mod_event_qrscan.ini` for site strings, `nl-NL.mod_event_qrscan.sys.ini` for installation labels), mirroring the en-GB key set (16 keys after `TICKET_MAX_LENGTH` retirement)
 
 ### Dutch translations (acceptance data for FR-13)
 
@@ -104,7 +105,7 @@ Access prerequisite: the user must have `eventbooking.registrantsmanagement` aut
 | ERROR_CHECKIN_CONFIG | Events Booking is vereist voor deze module |
 | XML_DESCRIPTION | QR-scanmodule voor ticketcontrole bij evenementen |
 | CHECKIN_INTERVAL | Check-in-interval |
-| TICKET_MAX_LENGTH | Maximale ticketlengte |
+| ~~TICKET_MAX_LENGTH~~ | ~~Maximale ticketlengte~~ — key retired with `ticket_max_length` param removal (2026-12-19) |
 | SCAN_FPS | Scan-FPS |
 | ~~LAYOUT~~ | ~~Lay-out~~ — key retired with `layout` param removal (2026-09-20) |
 
@@ -124,6 +125,8 @@ Access prerequisite: the user must have `eventbooking.registrantsmanagement` aut
 ### Session 2026-12-19
 
 - Q: What authorisation must a user have to use the QR scan module? → A: The user must have `eventbooking.registrantsmanagement` authorisation for `com_eventbooking` and the module must enforce it (FR-17). This is a module-side gate only: EB's check-in endpoint authenticates with its API key, not the Joomla session.
+- Q: Should the inline-text fallback for an unavailable `bootstrap.Modal` be reinstated? → A: A — Reinstate it: a fallback is needed when the active Joomla template does not load Bootstrap 5; the modal and inline result text are never shown at the same time. This supersedes the 2026-10-05 decision to remove the fallback.
+- Q: Should ticket-code validation check only the length, with more than 30 characters treated as not a ticket? → A: A — Yes: reject empty codes and codes longer than 30 characters, check no other characters, and remove the `ticket_max_length` parameter, its JS option `ticketMaxLength` and its language label.
 
 ### Session 2026-09-20
 
@@ -153,11 +156,11 @@ Access prerequisite: the user must have `eventbooking.registrantsmanagement` aut
 
 ### Session 2026-10-05
 
-- Q: Should the inline-text fallback for unavailable `bootstrap.Modal` be removed from the spec, making the single Bootstrap 5 modal the only result surface? → A: A — Remove fallback: Joomla 5+ ships Bootstrap 5, so FR-6/FR-7/FR-9 drop the `modal/inline` wording and the pop-up-display-failure edge case is retired.
+~~- Q: Should the inline-text fallback for unavailable `bootstrap.Modal` be removed from the spec, making the single Bootstrap 5 modal the only result surface? → A: A — Remove fallback: Joomla 5+ ships Bootstrap 5, so FR-6/FR-7/FR-9 drop the `modal/inline` wording and the pop-up-display-failure edge case is retired.~~ — superseded 2026-12-19 (see Session 2026-12-19).
 - Q: Should all temporary debug scaffolding be removed from the scanner now that it is tested and working? → A: A — Remove all: the `QRSCAN_DEBUG` flag, `qrscanLog()` definition plus all call sites, and the `verbose:true` constructor flag go; the T055/U1 retention (keep scaffolding until the field issue is resolved) is retired, unblocking T068.
 
 ## Notes
 
 - Mobile phone camera (default: Back camera)
-- Handle technical errors only, apart from simple check on QR code contents (Alphanumeric only, limited length). Functional validation is done by the Reservation Module, which returns either a successful check-in or an error message to the Check-in Module; this module displays that message.
+- Handle technical errors only, apart from a simple length check on QR code contents (non-empty, at most 30 characters; no character/format check). Functional validation is done by the Reservation Module, which returns either a successful check-in or an error message to the Check-in Module; this module displays that message.
 - No additional crypto in this module: secure transmission is provided by the site's HTTPS; the module gates the scanner on `eventbooking.registrantsmanagement` (FR-17). EB's check-in endpoint authenticates with its API key, not a logged-in Joomla user — the module gate does not protect that endpoint.

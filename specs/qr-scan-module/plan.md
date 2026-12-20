@@ -14,8 +14,8 @@ result popup. This plan documents the Technical Stack and the design artifacts.
 - `Joomla.getOptions('checkinUrl')` from Events Booking scope is NOT reliable on
   its own; the module bootstraps EB server-side and reads
   `getConfig()->checkin_api_key`, constructing the full URL itself (see R7).
-   No URL/key/sound module params — three genuine module params only
-   (`checkin_interval`, `ticket_max_length`, `scan_fps` (default 2, range 1–10));
+   No URL/key/sound module params — two genuine module params only
+   (`checkin_interval`, `scan_fps` (default 2, range 1–10));
    result-modal body styling is fixed (`text-success`/`text-danger`, no module
    CSS, no text-class params per FR-6 Session 2026-10-11); single
    `tmpl/default.php` layout, no `layout` param).
@@ -48,10 +48,11 @@ result popup. This plan documents the Technical Stack and the design artifacts.
   user choice); fallback: `getCameras()` label match → first device; persist
   chosen `deviceId` in `localStorage`. Cycling via `stop()` + `start()` next
   device (wrap-around).
-- Modal: Bootstrap 5 via Joomla core (`HTMLHelper::_('bootstrap.modal')` /
-  `Bootstrap::renderModal` in `tmpl/default.php`, `new bootstrap.Modal(...)` /
-   `.show()` in JS). Joomla 5+ ships Bootstrap 5, so the modal is the
-   only result surface (no inline-text fallback, per amended FR-6).
+- Modal: Bootstrap 5 via Joomla core (`Bootstrap::renderModal` in
+  `tmpl/default.php`, `new bootstrap.Modal(...)` / `.show()` in JS), used only
+  when Bootstrap is loaded by Joomla. When it is unavailable or the modal
+  elements are missing, the result is shown as inline text instead; only one
+  result surface is visible at a time (FR-6 / Constitution I, Session 2026-12-19).
 - Joomla Core JS: `Joomla.request`, `Joomla.getOptions`.
 - Dedup: `sessionStorage[decodedText] = timestamp`; skip rescan if
   `now - stored < checkInInterval` (default 2000 ms — the old 15 s only
@@ -82,21 +83,23 @@ result popup. This plan documents the Technical Stack and the design artifacts.
 - Sample:
   `...&task=scan.qr_code_checkin&api_key=BA123kassa&value=Z8GiIIIKzOKwbvO6&t=1789149638905`
 - Resolved values are injected via `$doc->addScriptOptions()`.
-- HTTPS is provided by the site (required); login is required for every request,
-  so the module itself adds no additional security measures.
+- HTTPS is provided by the site (required). The EB check-in endpoint
+  authenticates with its API key, not a Joomla session; the module enforces
+  access with `eventbooking.registrantsmanagement` before rendering (FR-17).
 
 ### 3.3 Backend (PHP)
 
 - Entry `mod_event_qrscan.php`: `defined('_JEXEC') or die`, EB bootstrap +
   `getConfig()` (guarded; error message + stop if check-in URL unavailable),
   read `$params->get('checkin_interval', 2000)`,
-  `->get('ticket_max_length', 32)`, `->get('scan_fps', 2)` (clamped 1–10,
+  `->get('scan_fps', 2)` (clamped 1–10,
   fallback 2), `addScriptOptions` +
   `ModuleHelper::getLayoutPath('mod_event_qrscan', 'default')`.
    Requires com_eventbooking installed (friendly message otherwise).
 - `Helper/` removed per T056 (was optional, zero callers; all params read inline in the entry).
   No new DB tables. Module requires `eventbooking.registrantsmanagement` before rendering (FR-17); EB's check-in endpoint itself uses its API key, not a Joomla login.
-- Validation: alphanumeric + limited length client-side; functional errors as
+- Validation: length-only client-side — non-empty, at most 30 characters, no
+  character/format check (FR-9, Session 2026-12-19); functional errors as
   JSON `{success, message}` from check-in module.
 
 ### 3.4 File structure

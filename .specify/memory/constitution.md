@@ -1,8 +1,8 @@
 <!--
 Sync Impact Report:
-- Version change: 1.0.0 → 1.1.0 (MINOR: two new principles, one expanded)
-- Modified: II. Support-Friendly Installation (Joomla range "5" → "5 and known future versions")
-- Added: III. PHP API Currency, IV. JavaScript API Currency
+- Version change: 1.1.0 → 1.2.0 (MINOR: Principle I scoped to sites where Bootstrap is loaded; inline result text is allowed otherwise)
+- Modified: I. User-Friendly Interface ("Single Bootstrap 5 modal only" → "Single Bootstrap 5 modal only if Bootstrap is loaded by Joomla")
+- Added: none
 - Removed: none
 - TODOs: none
 -->
@@ -11,7 +11,7 @@ Sync Impact Report:
 ## Core Principles
 
 ### I. User-Friendly Interface
-MUST: sensible defaults (back camera, 2s dedup), human-readable errors, no `alert()`, XSS-escaped output. Single Bootstrap 5 modal only.
+MUST: sensible defaults (back camera, 2s dedup), human-readable errors, no `alert()`, XSS-escaped output. Single Bootstrap 5 modal only if Bootstrap is loaded by Joomla.
 
 ### II. Support-Friendly Installation
 MUST: standard Joomla ZIP + Update XML, semver `X.Y.Z`, `build.py` gates green (lint, XML, ZIP completeness, hashes). MUST support Joomla 5 and known future versions — no single-major pinning in code or updater targetplatform. EB-sourced endpoint/key/sounds — no per-module duplication. Manual Joomla install + scan checklist per release.
@@ -25,4 +25,4 @@ MUST: no deprecated Joomla JavaScript constructs. Use only supported core APIs (
 ## Governance
 Constitution supersedes spec/plan/tasks. Amendments require explicit update here, not reinterpretation in plan/tasks.
 
-**Version**: 1.1.0 | **Ratified**: 2026-09-12 | **Last Amended**: 2026-10-14
+**Version**: 1.2.0 | **Ratified**: 2026-09-12 | **Last Amended**: 2026-12-19
