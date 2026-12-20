@@ -106,9 +106,10 @@ def step2b_minify_js(version):
     result = subprocess.run(['npx', 'uglifyjs', 'js/site-checkin-default.js', '-o', 'js/site-checkin-default.min.js'],
                             capture_output=True, text=True, cwd=str(ROOT))
     if result.returncode != 0:
-        if 'uglifyjs' in result.stderr.lower() or result.returncode == 127:
-            fail("Minify: uglifyjs not found. Install with: npm install")
-        fail(f"Minify: uglifyjs failed: {result.stderr.strip()}")
+        stderr = result.stderr.strip()
+        if result.returncode == 127 or 'uglifyjs' in stderr.lower() or 'could not determine executable' in stderr.lower():
+            fail("Minify: uglifyjs not found. Run: npm ci")
+        fail(f"Minify: uglifyjs failed: {stderr}")
     print("    site-checkin-default.min.js: OK")
 
 

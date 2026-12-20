@@ -19,11 +19,17 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.x'
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '20'
+      - name: Install JS deps
+        run: npm ci
       - name: Run build
         run: |
           python build.py 1.0.0
@@ -32,13 +38,19 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.x'
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '20'
+      - name: Install JS deps
+        run: npm ci
       - name: Bump, build and publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
