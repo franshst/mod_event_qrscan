@@ -7,14 +7,14 @@ GET {checkinUrl}&value={ticket}&t={ts}
 ```
 
 - `checkinUrl`: full EB check-in URL from EB `getConfig()` (server-side), e.g.
-  `https://balfolkamsterdam.nl/index.php?option=com_eventbooking&task=scan.qr_code_checkin&api_key=BA123kassa`
+  `https://example.com/index.php?option=com_eventbooking&task=scan.qr_code_checkin&api_key=YOUR_API_KEY`
 - `value`: `encodeURIComponent(ticketCode)`; ticket must be non-empty and at most 30 characters (length-only check; no character/format validation).
 - `t`: `Date.now()` cache-buster only. No business meaning.
 
 Sample:
 
 ```text
-https://balfolkamsterdam.nl/index.php?option=com_eventbooking&task=scan.qr_code_checkin&api_key=BA123kassa&value=Z8GiIIIKzOKwbvO6&t=1789149638905
+https://example.com/index.php?option=com_eventbooking&task=scan.qr_code_checkin&api_key=YOUR_API_KEY&value=TICKET_CODE&t=1789149638905
 ```
 
 The full URL is constructed server-side by the module (`Route::_()`); the JS

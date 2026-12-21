@@ -81,7 +81,7 @@ result popup. This plan documents the Technical Stack and the design artifacts.
   `${checkinUrl}&value=${encodeURIComponent(ticket)}&t=${Date.now()}`
   (`&t` = cache-buster only).
 - Sample:
-  `...&task=scan.qr_code_checkin&api_key=BA123kassa&value=Z8GiIIIKzOKwbvO6&t=1789149638905`
+  `...&task=scan.qr_code_checkin&api_key=YOUR_API_KEY&value=TICKET_CODE&t=1789149638905`
 - Resolved values are injected via `$doc->addScriptOptions()`.
 - HTTPS is provided by the site (required). The EB check-in endpoint
   authenticates with its API key, not a Joomla session; the module enforces

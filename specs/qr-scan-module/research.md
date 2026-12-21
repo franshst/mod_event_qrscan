@@ -58,7 +58,7 @@ Format: Decision / Rationale / Alternatives.
 - Decision: `mod_event_qrscan.php` bootstraps Events Booking and reads
   `EventbookingHelper::getConfig()`. CONFIRMED from the live `jml_eb_configs`
   dump (2026-09-11, `txt.out`): `checkin_api_key` EXISTS (length 10, matching
-  the `BA123kassa` sample). No check-in URL and no sound keys exist in config —
+  the sample key). No check-in URL and no sound keys exist in config —
   so the module constructs the URL itself via
   `Route::_('index.php?option=com_eventbooking&task=scan.qr_code_checkin&api_key=' . $key)`
   and injects the full URL as `checkinUrl` (same shape the reference JS already

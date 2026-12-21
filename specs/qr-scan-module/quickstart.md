@@ -13,7 +13,7 @@ version consistency, hashes. See `contracts/build.md`.
 ## B. Manual (local Joomla 5/6, one pass per release)
 
 Prereqs: local Joomla 5 or 6 (PHP >= 8.3 for Joomla 6) with com_eventbooking installed,
-browser with camera permission, printed/sample QR (e.g. `Z8GiIIIKzOKwbvO6`).
+browser with camera permission, printed/sample QR (e.g. `TICKET_CODE`).
 
 1. Install `mod_event_qrscan.zip` via Extension Manager; enable; place module.
 2. Verify EB-resolved endpoint + sounds (no module config needed for these).
