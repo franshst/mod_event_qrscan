@@ -8,7 +8,7 @@ GET {checkinUrl}&value={ticket}&t={ts}
 
 - `checkinUrl`: full EB check-in URL from EB `getConfig()` (server-side), e.g.
   `https://balfolkamsterdam.nl/index.php?option=com_eventbooking&task=scan.qr_code_checkin&api_key=BA123kassa`
-- `value`: `encodeURIComponent(ticketCode)`; ticket alphanumeric, 1..32 chars by default (configurable max).
+- `value`: `encodeURIComponent(ticketCode)`; ticket must be non-empty and at most 30 characters (length-only check; no character/format validation).
 - `t`: `Date.now()` cache-buster only. No business meaning.
 
 Sample:
@@ -33,7 +33,7 @@ JSON:
 
 | Case | Detection | UX |
 |---|---|---|
-| Invalid QR (non-alphanumeric/overlong) | client validation | modal: "This seems not to be a ticket QR code", no request |
+| Invalid QR (empty or longer than 30 characters) | client validation | modal: "This seems not to be a ticket QR code", no request |
 | Missing check-in URL (EB absent/misconfigured) | empty EB value | error text "Events Booking is required", no scanner |
 | Network fail | `Joomla.request.onError` | modal: "No network, check-in service unavailable", no `alert()` |
 | HTTP 401 / bad key | `success:false` or error | check-in module returns its own message |

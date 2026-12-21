@@ -82,8 +82,8 @@ Format: Decision / Rationale / Alternatives.
 ## R8. `site-checkin-default.js` gaps
 
 - Decision: Escape `json.message` before `innerHTML` (XSS); replace
-  `alert(error)` with friendly Bootstrap modal text; enforce alphanumeric +
-  length check (default max 32) before send; `onScanFailure` stays no-op.
+  `alert(error)` with friendly Bootstrap modal text; enforce length-only check
+  (non-empty, at most 30 characters) before send; `onScanFailure` stays no-op.
 - Rationale: Spec Notes + constitution require human-readable, safe feedback.
 - Alternatives: Keep as-is — rejected (XSS + `alert` violate usability).
 

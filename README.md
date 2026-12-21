@@ -29,7 +29,7 @@ The module is built on the `@taluks/html5-qrcode` library (v2.3.9) for cross-bro
 
 - **No camera available** — the device has no camera
 - **No network, check-in service unavailable** — the device is offline
-- **This seems not to be a ticket QR code** — the scanned content is not alphanumeric or exceeds the max length
+- **This seems not to be a ticket QR code** — the scanned content is empty or longer than 30 characters
 - **Error while communicating with check-in service, error code is %s** — Events Booking is not installed or the API key is missing
 
 All error messages are displayed in the modal or inline fallback — never via `alert()`.
@@ -47,8 +47,9 @@ All error messages are displayed in the modal or inline fallback — never via `
 | Parameter | Default | Description |
 |---|---|---|
 | **Check-in Interval** | `2000` | Minimum time in milliseconds between successive check-in requests for the same ticket code. Prevents duplicate submissions. Default is 2000 ms (2 seconds). |
-| **Ticket Max Length** | `32` | Maximum allowed length of the ticket code (alphanumeric only). QR codes exceeding this length are rejected client-side before any network request is made. |
 | **Scan FPS** | `2` | Scan attempts per second. Number 1–10; out-of-range values fall back to 2. |
+
+Ticket codes are pre-validated by length only (non-empty, at most 30 characters); invalid codes are rejected client-side with no network request.
 
 Result-modal styling is fixed: `text-success` on success, `text-danger` on failure (not configurable).
 
@@ -71,30 +72,36 @@ The Joomla Update System is configured via `event_qrscan_update.xml`. When a new
 ### Prerequisites
 
 - Python 3.x
-- Node.js (for `node --check` lint)
-- PHP 8.1+ (for `php -l` lint)
-- `uglify-js` (`npm install -g uglify-js`)
+- Node.js (for `node --check`, `node --test`, and `npx uglifyjs`)
+- PHP (for `php -l` lint; Joomla 5+ requires PHP 8.1+)
+- JS dependencies installed from the lockfile: `npm ci` (provides `uglify-js` for the minify step)
+- `gh` CLI, authenticated, plus a git `origin` remote (`deploy.sh` uses `gh release list/create` and `git fetch origin tag`)
 - The vendored library `js/html5-qrcode.min.js` must already exist in the repo (cloned from `@taluks/html5-qrcode` v2.3.9)
 
-1. **Verify prerequisites** — ensure all lint gates pass:
+1. **Verify prerequisites** — install local JS deps and run the checks the build uses:
    ```bash
-    php -l mod_event_qrscan.php
-    node --check js/site-checkin-default.js
+   npm ci
+   php -l mod_event_qrscan.php
+   php -l tmpl/default.php
+   node --check js/site-checkin-default.js
+   node --test tests/site-checkin.test.js
    ```
+   `build.py` additionally parses the XMLs and regenerates the minified JS itself.
 
 2. **Build and publish the release** — run `deploy.sh`, which automates the whole flow:
    ```bash
    ./deploy.sh [major|minor|patch]   # default: patch
    ```
    This performs:
-   - Reads the latest published GitHub release tag (e.g. `1.0.35`; uses `0.0.0` if no release exists yet) and bumps the requested part (`1.0.35` → `1.0.36` for patch).
-   - Runs `python build.py <new-version>` (vendored-lib gate, lint, XML parsing, manifest stamping, ZIP creation, completeness assertion, update XML + SHA256). The script aborts here if the build fails — no release is created.
-   - Creates the GitHub release with `mod_event_qrscan_<version>.zip` and `event_qrscan_update.xml`, titled `Release <version>`, with release notes listing one bullet per commit subject since the previous tag (falls back to "Bug fixes and improvements." when the tag can't be fetched or there are no new commits).
+   - Reads the first result from `gh release list --limit 1` (GitHub CLI's default ordering; uses `0.0.0` if no release exists yet) and bumps the requested part (`1.0.35` → `1.0.36` for patch).
+   - Runs `python3 build.py <new-version>` (vendored-lib gate, lint, node tests, minify, XML parsing, manifest stamping, ZIP creation, completeness assertion, update XML + SHA256). The script aborts here if the build fails — no release is created.
+   - Creates the GitHub release with `mod_event_qrscan_<version>.zip` and `event_qrscan_update.xml`, titled `Release <version>`, with release notes listing one bullet per commit subject since the previous tag (filtered by the tag's publication time when available; falls back to "Bug fixes and improvements." when the tag can't be fetched or there are no new commits).
 
    Manual equivalent (if you need full control over version or notes):
 
    ```bash
-   python build.py 1.0.4
+   npm ci
+   python3 build.py 1.0.4
    gh release create 1.0.4 \
      mod_event_qrscan_1.0.4.zip \
      event_qrscan_update.xml \
@@ -106,4 +113,4 @@ The Joomla Update System is configured via `event_qrscan_update.xml`. When a new
 
 ### CI / GitHub release
 
-A GitHub Actions workflow (`.github/workflows/build.yml`) runs `python build.py 1.0.0` as a smoke gate on every push to `main`. To publish a release from GitHub instead of running `deploy.sh` locally: go to **Actions → Build → Run workflow**, pick the version part (`patch`/`minor`/`major`) — the workflow bumps the latest release tag, builds, and creates the GitHub release with `mod_event_qrscan_<version>.zip` and `event_qrscan_update.xml`.
+A GitHub Actions workflow (`.github/workflows/build.yml`) installs JS deps with `npm ci` and runs `python build.py 1.0.0` as a smoke gate on every push to `main`. To publish a release from GitHub instead of running `deploy.sh` locally: go to **Actions → Build → Run workflow**, pick the version part (`patch`/`minor`/`major`) — the workflow installs deps, then calls `deploy.sh` with `GH_TOKEN`; `deploy.sh` bumps the first release returned by `gh release list`, builds, and creates the GitHub release with `mod_event_qrscan_<version>.zip` and `event_qrscan_update.xml`.

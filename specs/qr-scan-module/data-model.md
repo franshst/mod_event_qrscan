@@ -19,8 +19,8 @@ No server-side tables. All entities are client-side / transient.
 ### QrCode (scanned)
 
 - Fields: `decodedText: string` (`decodedResult` from the callback is received but ignored)
-- Validation: `decodedText` alphanumeric only, length 1..32 by default
-  (configurable max); reject otherwise with friendly message, no network call.
+- Validation: `decodedText` must be non-empty and at most 30 characters; no
+  character/format check. Reject otherwise with friendly message, no network call.
 
 ### TicketCode
 

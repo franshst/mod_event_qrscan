@@ -127,14 +127,13 @@ LICENSE, README.md
 
 Manifest convention: source = `update/mod_event_qrscan.xml`, built = root `mod_event_qrscan.xml`; update template = `update/event_qrscan_update.xml` → built root `event_qrscan_update.xml`. See `contracts/build.md`.
 FR8 lock + dedup authoritative definition: `data-model.md` (`ProcessingLock`, `ScanDedup`); this plan summarizes only.
-i18n additions (merged from `001-dutch`, FR-12…FR-16): `language/nl-NL/nl-NL.mod_event_qrscan.ini` (17 keys) + `nl-NL.mod_event_qrscan.sys.ini` + `index.html`; JS messages via `addScriptOptions`/`Joomla.getOptions` (R13); no manifest change (`<folder>language</folder>` covers nl-NL); en-GB fallback for missing keys.
+i18n additions (merged from `001-dutch`, FR-12…FR-16): `language/nl-NL/nl-NL.mod_event_qrscan.ini` (16 keys) + `nl-NL.mod_event_qrscan.sys.ini` + `index.html`; JS messages via `addScriptOptions`/`Joomla.getOptions` (R13); no manifest change (`<folder>language</folder>` covers nl-NL); en-GB fallback for missing keys.
 
 ### 3.5 Build (`build.py <semver>`, port of Event-summary `build.py`)
 1. `minify_js()`: delete stale `*.min.js` EXCLUDING `js/html5-qrcode.min.js`, `uglifyjs js/site-checkin-default.js -o js/site-checkin-default.min.js`. The vendored `js/html5-qrcode.min.js` is never touched — it is cloned pre-minified and included as-is.
 2. Lint gate (fail-fast, non-zero exit): `php -l`, `node --check`,
    `ET.parse` all XMLs, manifest required fields
-   (`name`, `version == arg`, `namespace`, `checkin_interval`,
-   `ticket_max_length`).
+   (`name`, `version == arg`, `namespace`, `checkin_interval`).
 3. `copy_and_update_mod_xml()`: copy manifest source, stamp `<version>`.
 4. `create_zip()`: temp dir + copy `tmpl/, language/, js/` +
    `LICENSE` + manifest + `*.php` → `shutil.make_archive`.
@@ -184,6 +183,6 @@ Dutch translations accepted as-is; native-speaker review out of scope.
 
 ## 9. Dutch translation support (merged from `001-dutch-translation-support`)
 
-Every user-visible string resolves through Joomla's language system (built-in text or module ini keys); complete nl-NL translation ships with the module (17 keys, `%s` preserved). Approach: keep the existing `Text`/`addScriptOptions` pattern — pass the hardcoded JavaScript messages as script options from `mod_event_qrscan.php`, add `language/nl-NL/` ini + sys.ini mirroring en-GB, rely on Joomla's automatic en-GB fallback. No manifest change, no new dependencies.
+Every user-visible string resolves through Joomla's language system (built-in text or module ini keys); complete nl-NL translation ships with the module (16 keys, `%s` preserved). Approach: keep the existing `Text`/`addScriptOptions` pattern — pass the hardcoded JavaScript messages as script options from `mod_event_qrscan.php`, add `language/nl-NL/` ini + sys.ini mirroring en-GB, rely on Joomla's automatic en-GB fallback. No manifest change, no new dependencies.
 Minification reaffirmed (C1): `uglifyjs` runs inside `build.py`; `tasks.md` T021 is superseded.
 Future improvement (noted): manual `build.py` + hand-installed ZIP + manual language passes as user-testing method is unsatisfactory — consider automated install/smoke checks.
